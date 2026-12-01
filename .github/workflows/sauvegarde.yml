@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 20
     env:
       SAUVEGARDE_DB_MOT_DE_PASSE: ${{ secrets.SAUVEGARDE_DB_MOT_DE_PASSE }}
-      SAUVEGARDE_RESULTAT: ${{ runner.temp }}/resultat.json
+      SAUVEGARDE_RESULTAT: ${{ github.workspace }}/resultat-sauvegarde.json
     steps:
       - uses: actions/checkout@v4
       - name: Récupérer les sauvegardes en cours (branche sauvegardes)
