@@ -1,6 +1,7 @@
 # Sauvegarde de la base Gestion, chaque nuit à 2 h (heure de Bangkok), et à la main depuis l'onglet Actions (« Run workflow »).
-# Le fichier chiffré est ajouté au dossier sauvegardes/ de ce dépôt. GitHub envoie un e-mail au propriétaire si le passage échoue, et Gestion
-# affiche un bandeau rouge aux administrateurs après 30 heures sans sauvegarde réussie.
+# Le code vit sur main ; les fichiers chiffrés vivent sur la branche « sauvegardes », réécrite en un seul commit à chaque passage : elle ne contient
+# que la rotation en cours (30 quotidiennes + 12 mensuelles) et l'historique ne grossit plus. GitHub envoie un e-mail au propriétaire si le passage
+# échoue, et Gestion affiche un bandeau rouge aux administrateurs après 30 heures sans sauvegarde réussie.
 name: Sauvegarde Gestion
 
 on:
@@ -19,23 +20,40 @@ jobs:
   sauvegarder:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      SAUVEGARDE_DB_MOT_DE_PASSE: ${{ secrets.SAUVEGARDE_DB_MOT_DE_PASSE }}
+      SAUVEGARDE_RESULTAT: ${{ runner.temp }}/resultat.json
     steps:
       - uses: actions/checkout@v4
+      - name: Récupérer les sauvegardes en cours (branche sauvegardes)
+        uses: actions/checkout@v4
+        with:
+          ref: sauvegardes
+          path: sauvegardes
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - name: Sauvegarder
+        id: sauvegarder
         env:
-          SAUVEGARDE_DB_MOT_DE_PASSE: ${{ secrets.SAUVEGARDE_DB_MOT_DE_PASSE }}
           SAUVEGARDE_PHRASE: ${{ secrets.SAUVEGARDE_PHRASE }}
         run: node outils/sauvegarder.mjs
-      - name: Ranger le fichier dans le dépôt
+      - name: Ranger le fichier (branche sauvegardes, un seul commit)
+        id: ranger
+        working-directory: sauvegardes
+        # Seul ce workflow écrit sur la branche (groupe de concurrence) ; --force-with-lease refuse quand même d'écraser un commit inattendu.
         run: |
+          base=$(git rev-parse HEAD)
           git config user.name "sauvegarde-gestion"
           git config user.email "sauvegarde-gestion@users.noreply.github.com"
-          git add -A sauvegardes
-          if git diff --cached --quiet; then echo "Rien de nouveau."; exit 0; fi
-          git commit -q -m "Sauvegarde du $(TZ=Asia/Bangkok date +%d.%m.%Y)"
-          for i in 1 2 3; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
-          exit 1
+          git checkout -q --orphan courant
+          git add -A
+          git commit -q -m "Sauvegardes en cours au $(TZ=Asia/Bangkok date +%d.%m.%Y)"
+          git push -q --force-with-lease=sauvegardes:"$base" origin HEAD:sauvegardes
+          echo "Branche sauvegardes réécrite : $(git ls-files | grep -c '\.gsb$') sauvegarde(s) en cours."
+      - name: Noter la réussite dans Gestion
+        run: node outils/noter.mjs succes
+      - name: Noter l'échec du rangement dans Gestion
+        if: failure() && steps.sauvegarder.outcome == 'success'
+        run: node outils/noter.mjs echec "fichier écrit mais pas rangé dans la branche sauvegardes"
