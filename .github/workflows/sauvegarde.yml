@@ -1,5 +1,5 @@
 # Sauvegarde de la base Gestion, chaque nuit à 2 h (heure de Bangkok), et à la main depuis l'onglet Actions (« Run workflow »).
-# Le fichier chiffré est ajouté au dossier sauvegardes/ de ce dépôt. GitHub envoie un e-mail au propriétaire si le passage échoue, et Gestion
+# Le fichier chiffré est ajouté au dossier sauvegardes/ de ce dépôt, dont l'historique est réécrit à chaque passage (un seul commit). GitHub envoie un e-mail au propriétaire si le passage échoue, et Gestion
 # affiche un bandeau rouge aux administrateurs après 30 heures sans sauvegarde réussie.
 name: Sauvegarde Gestion
 
@@ -30,12 +30,24 @@ jobs:
           SAUVEGARDE_DB_MOT_DE_PASSE: ${{ secrets.SAUVEGARDE_DB_MOT_DE_PASSE }}
           SAUVEGARDE_PHRASE: ${{ secrets.SAUVEGARDE_PHRASE }}
         run: node outils/sauvegarder.mjs
-      - name: Ranger le fichier dans le dépôt
+      - name: Ranger le fichier dans le dépôt (un seul commit)
+        # Le dépôt ne garde que les sauvegardes en cours (rotation 30 quotidiennes + 12 mensuelles) : à chaque passage, tout le contenu
+        # devient un commit unique qui remplace main. --force-with-lease refuse d'écraser un commit poussé pendant la sauvegarde : on reprend
+        # alors le contenu de ce commit (hors sauvegardes/) et on recommence, trois fois au plus.
         run: |
+          base=$(git rev-parse HEAD)
           git config user.name "sauvegarde-gestion"
           git config user.email "sauvegarde-gestion@users.noreply.github.com"
-          git add -A sauvegardes
-          if git diff --cached --quiet; then echo "Rien de nouveau."; exit 0; fi
-          git commit -q -m "Sauvegarde du $(TZ=Asia/Bangkok date +%d.%m.%Y)"
-          for i in 1 2 3; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
+          for essai in 1 2 3; do
+            git checkout -q --orphan "courant-$essai"
+            git add -A
+            git commit -q -m "Sauvegardes en cours au $(TZ=Asia/Bangkok date +%d.%m.%Y)"
+            if git push -q --force-with-lease=main:"$base" origin HEAD:main; then
+              echo "Dépôt réécrit : $(git ls-files sauvegardes | grep -c '\.gsb$') sauvegarde(s) en cours."
+              exit 0
+            fi
+            git fetch -q --depth 1 origin main
+            base=$(git rev-parse FETCH_HEAD)
+            git ls-tree --name-only FETCH_HEAD | grep -vx sauvegardes | while read -r chemin; do git checkout -q FETCH_HEAD -- "$chemin"; done
+          done
           exit 1

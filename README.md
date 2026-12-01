@@ -2,6 +2,8 @@
 
 Chaque nuit à 2 h (heure de Bangkok), une GitHub Action sauvegarde toute la base de Gestion (gestion.zwaldtravelplanner.com) et range le fichier chiffré dans `sauvegardes/`. On garde les 30 dernières sauvegardes quotidiennes, plus une par mois sur les 12 derniers mois.
 
+- **Historique.** Le dépôt ne garde que les sauvegardes en cours : à chaque passage, la GitHub Action remplace tout l'historique par un seul commit. Une sauvegarde sortie de la rotation n'existe donc plus ici. La copie complète du dépôt avant ce changement (52 commits, 2.12.2026) est sur le Mac de Jérémy, dans `~/Documents/Sauvegardes Gestion/depot-gestion-sauvegardes-2026-12-02.git`.
+
 - **Chiffrement.** Chaque fichier `gestion-AAAA-MM-JJ.gsb` est chiffré en AES-256-GCM avec la phrase de chiffrement. Sans cette phrase, il est illisible, y compris pour quelqu'un qui accède à ce dépôt.
 - **Contenu.** Toutes les tables de Gestion, les comptes de connexion et la liste des fichiers joints. Les fichiers eux-mêmes (photos, PDF) restent dans le stockage Supabase et ne sont pas dans la sauvegarde.
 - **Accès à la base.** Le rôle `sauvegarde_gestion` (migration 66 de Gestion) n'a aucun droit sur les tables. Il ne peut qu'appeler les fonctions de sauvegarde et noter son résultat.
