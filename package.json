@@ -3,7 +3,11 @@
   "private": true,
   "type": "module",
   "description": "Sauvegardes chiffrées de la base Gestion",
+  "scripts": {
+    "test": "node --test tests/fichiers.test.mjs"
+  },
   "dependencies": {
+    "aws4fetch": "1.0.20",
     "pg": "8.13.1"
   }
 }

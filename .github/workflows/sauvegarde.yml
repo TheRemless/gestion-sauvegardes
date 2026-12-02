@@ -2,6 +2,7 @@
 # Le code vit sur main ; les fichiers chiffrés vivent sur la branche « sauvegardes », réécrite en un seul commit à chaque passage : elle ne contient
 # que la rotation en cours (30 quotidiennes + 12 mensuelles) et l'historique ne grossit plus. GitHub envoie un e-mail au propriétaire si le passage
 # échoue, et Gestion affiche un bandeau rouge aux administrateurs après 30 heures sans sauvegarde réussie.
+# Le job « fichiers » sauvegarde les fichiers joints (stockage Supabase) vers Cloudflare R2, à part : il ne peut pas faire échouer la sauvegarde de la base.
 name: Sauvegarde Gestion
 
 on:
@@ -57,3 +58,26 @@ jobs:
       - name: Noter l'échec du rangement dans Gestion
         if: failure() && steps.sauvegarder.outcome == 'success'
         run: node outils/noter.mjs echec "fichier écrit mais pas rangé dans la branche sauvegardes"
+
+  fichiers:
+    # Fichiers joints vers Cloudflare R2 (outils/sauvegarder-fichiers.mjs). Tant que ses secrets manquent, il le dit et s'arrête sans erreur.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Sauvegarder les fichiers joints
+        env:
+          SAUVEGARDE_DB_MOT_DE_PASSE: ${{ secrets.SAUVEGARDE_DB_MOT_DE_PASSE }}
+          SAUVEGARDE_PHRASE: ${{ secrets.SAUVEGARDE_PHRASE }}
+          SUPABASE_STOCKAGE_CLE: ${{ secrets.SUPABASE_STOCKAGE_CLE }}
+          R2_COMPTE: ${{ secrets.R2_COMPTE }}
+          R2_CLE_ID: ${{ secrets.R2_CLE_ID }}
+          R2_CLE_SECRETE: ${{ secrets.R2_CLE_SECRETE }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: node outils/sauvegarder-fichiers.mjs
