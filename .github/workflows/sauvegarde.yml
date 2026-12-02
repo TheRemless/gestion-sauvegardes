@@ -62,7 +62,7 @@ jobs:
   fichiers:
     # Fichiers joints vers Cloudflare R2 (outils/sauvegarder-fichiers.mjs). Tant que ses secrets manquent, il le dit et s'arrête sans erreur.
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:

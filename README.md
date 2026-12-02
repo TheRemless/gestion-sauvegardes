@@ -67,6 +67,8 @@ Secrets du dépôt, en plus de `SAUVEGARDE_DB_MOT_DE_PASSE` et `SAUVEGARDE_PHRAS
 
 ### Vérifier ou restaurer les fichiers
 
+Chaque dimanche, le workflow « Vérification des fichiers joints » relit et contrôle tous les fichiers du dernier manifeste (lançable aussi à la main depuis l'onglet Actions). Sur un ordinateur :
+
 Avec les variables `R2_COMPTE`, `R2_CLE_ID`, `R2_CLE_SECRETE` et `R2_BUCKET` dans la session (un jeton R2 en lecture suffit) et la phrase dans le trousseau ou dans `GESTION_SAUVEGARDE_PHRASE` :
 
 ```bash
