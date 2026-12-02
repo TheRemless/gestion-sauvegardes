@@ -1,0 +1,35 @@
+# Vérification complète des fichiers joints sauvegardés dans R2 : chaque dimanche, et à la main depuis l'onglet Actions.
+# Relit chaque fichier du dernier manifeste, le déchiffre et contrôle taille et empreinte (outils/restaurer-fichiers.mjs, sans --vers : rien n'est écrit).
+# Un fichier illisible fait échouer le passage : GitHub envoie un e-mail.
+name: Vérification des fichiers joints
+
+on:
+  schedule:
+    - cron: "0 21 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sauvegarde-gestion
+  cancel-in-progress: false
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Vérifier le dernier manifeste
+        env:
+          GESTION_SAUVEGARDE_PHRASE: ${{ secrets.SAUVEGARDE_PHRASE }}
+          R2_COMPTE: ${{ secrets.R2_COMPTE }}
+          R2_CLE_ID: ${{ secrets.R2_CLE_ID }}
+          R2_CLE_SECRETE: ${{ secrets.R2_CLE_SECRETE }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: node outils/restaurer-fichiers.mjs
