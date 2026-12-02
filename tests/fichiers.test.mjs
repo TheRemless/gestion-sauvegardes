@@ -115,6 +115,16 @@ test("passage suivant sans changement : rien n'est retéléchargé ni renvoyé",
     assert.equal(r.repris, 4);
     assert.equal(r.nouveaux, 0);
     assert.equal(b.r2.appels.PUT, puts + 2, "seuls le manifeste et l'index sont écrits");
+    // Un objet effacé de R2 est renvoyé au passage suivant ; un manifeste récent abîmé n'empêche pas le passage.
+    const k = [...b.r2.objets.keys()].find((x) => x.includes("/fichiers/objets/"));
+    b.r2.objets.delete(k);
+    const km = [...b.r2.objets.keys()].find((x) => x.endsWith("gestion-2026-12-04.gsb"));
+    b.r2.objets.set(km, Buffer.from("abime"));
+    const r3 = await b.passer("2026-12-04");
+    assert.equal(r3.manques.length, 0);
+    assert.ok(b.r2.objets.has(k), "objet manquant renvoyé");
+    const m = await lireManifeste(clientR2(b.env), "gestion-2026-12-05.gsb", PHRASE);
+    assert.deepEqual((await verifierFichiers({ r2: clientR2(b.env), manifeste: m, phrase: PHRASE })).problemes, []);
   } finally {
     b.fermer();
   }

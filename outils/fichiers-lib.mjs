@@ -5,7 +5,8 @@
 // - Chaque fichier est chiffré (AES-256-GCM, même phrase que la base) et rangé dans R2 sous fichiers/objets/<sha256 du contenu en clair> :
 //   aucun nom de fichier ni de client n'apparaît dans R2, et un fichier identique n'est envoyé qu'une fois.
 // - Incrémental : un objet dont l'eTag, la taille et la date de modification n'ont pas changé depuis le manifeste précédent n'est pas retéléchargé.
-// - Manifeste daté (fichiers/manifestes/gestion-AAAA-MM-JJ.gsb, chiffré) : chemin d'origine -> objet R2, taille, empreinte. Rotation 30 + 12 comme la base.
+// - Manifeste daté (fichiers/manifestes/gestion-AAAA-MM-JJ.gsb, chiffré) : chemin d'origine -> objet R2, taille, empreinte. L'index en liste 30 quotidiens
+//   + 12 mensuels (même règle que la base) ; les manifestes plus anciens restent dans R2, comme les objets.
 // - fichiers/index.json (non chiffré, sans donnée personnelle) : liste des manifestes, dates du dernier essai et du dernier succès, compteurs.
 // - Aucun objet n'est jamais supprimé de R2 : un fichier effacé dans Gestion reste restaurable depuis un ancien manifeste.
 import crypto from "node:crypto";
@@ -83,9 +84,17 @@ const cleObjet = (empreinte) => `${PREFIXE}/objets/${empreinte}`;
 // Rend { manifeste, nom, nouveaux, repris, octetsEnvoyes, manques } ; écrit le manifeste et l'index dans R2.
 export async function sauvegarderFichiers({ objets, stockage, r2, phrase, maintenant = new Date(), journal = () => {} }) {
   const index = await lireIndex(r2);
-  const precedentNom = index.manifestes[index.manifestes.length - 1];
-  const precedent = precedentNom ? (await lireManifeste(r2, precedentNom, phrase)).objets : {};
-  const connus = new Set(Object.values(precedent).map((e) => e.sha256));
+  // Manifeste précédent : le plus récent lisible. S'il n'y en a aucun, tout est relu (les objets déjà dans R2 ne sont pas renvoyés).
+  let precedent = {};
+  for (const n of [...index.manifestes].reverse()) {
+    try {
+      precedent = (await lireManifeste(r2, n, phrase)).objets;
+      break;
+    } catch (err) {
+      journal(`Manifeste ${n} illisible (${err.message}) : on passe au précédent.`);
+    }
+  }
+  const connus = new Set();
   const manifeste = { version: 1, type: "fichiers", date: maintenant.toISOString(), objets: {}, total: 0, octets: 0, manques: [] };
   let nouveaux = 0;
   let repris = 0;
@@ -97,7 +106,9 @@ export async function sauvegarderFichiers({ objets, stockage, r2, phrase, mainte
     const etag = String(o.metadata?.eTag ?? "");
     const maj = String(o.updated_at ?? "");
     const avant = precedent[chemin];
-    if (avant && avant.taille === taille && avant.etag === etag && avant.maj === maj) {
+    // Un objet inchangé est repris tel quel, après un contrôle de sa présence dans R2 (sinon il est relu et renvoyé).
+    if (avant && avant.taille === taille && avant.etag === etag && avant.maj === maj && (connus.has(avant.sha256) || (await r2.existe(avant.cle)))) {
+      connus.add(avant.sha256);
       manifeste.objets[chemin] = avant;
       repris++;
     } else {
@@ -132,7 +143,7 @@ export async function sauvegarderFichiers({ objets, stockage, r2, phrase, mainte
   const relu = await lireManifeste(r2, nom, phrase);
   if (Object.keys(relu.objets).length !== manifeste.total) throw new Error("relecture du manifeste en échec");
 
-  // Rotation des manifestes seulement (les objets restent) : 30 quotidiens + 12 mensuels.
+  // L'index liste 30 manifestes quotidiens + 12 mensuels ; rien n'est supprimé de R2.
   const noms = [...new Set([...index.manifestes, nom])].filter(dateDuNom).sort((a, b) => dateDuNom(a).localeCompare(dateDuNom(b)));
   const { garder } = retention(noms, jour);
   const etat = {

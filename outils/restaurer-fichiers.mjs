@@ -26,8 +26,11 @@ try {
   const r2 = clientR2();
   const index = await lireIndex(r2);
   const nom = jour ? `gestion-${jour}.gsb` : index.manifestes[index.manifestes.length - 1];
-  if (!nom || (jour && !index.manifestes.includes(nom))) throw new Error(jour ? `aucun manifeste du ${jour} (disponibles : ${index.manifestes.join(", ") || "aucun"})` : "aucun manifeste dans R2");
-  const manifeste = await lireManifeste(r2, nom, phrase);
+  if (!nom) throw new Error("aucun manifeste dans R2");
+  // Un jour sorti de l'index reste lisible : les manifestes ne sont jamais supprimés de R2.
+  const manifeste = await lireManifeste(r2, nom, phrase).catch((err) => {
+    throw new Error(jour ? `${err.message} (index : ${index.manifestes.join(", ") || "vide"})` : err.message);
+  });
   const racine = vers ? path.resolve(vers) : null;
   const ecrire = racine
     ? async (chemin, contenu) => {

@@ -51,7 +51,7 @@ Chaque nuit, le job « fichiers » du même workflow copie les fichiers joints d
 
 - **Incrémental.** Seuls les fichiers nouveaux ou modifiés depuis la veille sont téléchargés. Un même contenu n'est envoyé qu'une fois.
 - **Chiffré.** Chaque fichier est chiffré avec la même phrase que la base et rangé sous `fichiers/objets/<empreinte>` : aucun nom de fichier ni de client n'apparaît dans R2.
-- **Manifeste.** Chaque passage écrit `fichiers/manifestes/gestion-AAAA-MM-JJ.gsb` (chiffré), qui relie chaque chemin d'origine à son objet. Rotation 30 quotidiens + 12 mensuels, comme la base. Les objets ne sont jamais supprimés : un fichier effacé dans Gestion reste restaurable depuis un ancien manifeste.
+- **Manifeste.** Chaque passage écrit `fichiers/manifestes/gestion-AAAA-MM-JJ.gsb` (chiffré), qui relie chaque chemin d'origine à son objet. `fichiers/index.json` en liste 30 quotidiens + 12 mensuels, comme la base. Rien n'est jamais supprimé de R2, ni manifeste ni objet : un fichier effacé dans Gestion reste restaurable depuis un ancien manifeste. Chaque nuit, la présence dans R2 des fichiers repris est contrôlée, et un fichier manquant est renvoyé.
 - **Suivi.** `fichiers/index.json` donne la date du dernier succès et les compteurs, sans aucune donnée personnelle. Un passage en échec fait échouer le job et GitHub envoie un e-mail. Le bandeau de Gestion ne couvre pas encore les fichiers (il demanderait une migration).
 - **Pas encore configuré ?** Tant qu'un des secrets ci-dessous manque, le job l'écrit dans son journal et s'arrête sans erreur.
 
