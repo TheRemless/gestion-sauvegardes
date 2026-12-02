@@ -2,3 +2,4 @@ node_modules/
 *.sql
 sauvegardes/
 resultat-sauvegarde.json
+supabase/
